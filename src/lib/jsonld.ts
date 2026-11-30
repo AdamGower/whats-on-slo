@@ -33,23 +33,24 @@ export function pacificIsoWithOffset(d: Date): string {
 }
 
 // startDate/endDate per the event's time kind. All-day and Time TBA events get
-// a bare date: we know the day, not the hour.
-export function eventDates(ev: Event): { startDate: string; endDate?: string } {
+// a bare date: we know the day, not the hour. endDate is always present (Google
+// flags it as missing otherwise). With no known end it repeats startDate in the
+// same format, which claims nothing beyond the day we already list and can
+// never fall before the start.
+export function eventDates(ev: Event): { startDate: string; endDate: string } {
   const start = eventDate(ev.startsAt);
   const kind = timeKind(ev);
   if (kind === "timed") {
+    const startDate = pacificIsoWithOffset(start);
     const endDate =
       ev.endsAt && eventDate(ev.endsAt) > start
         ? pacificIsoWithOffset(eventDate(ev.endsAt))
-        : undefined;
-    return { startDate: pacificIsoWithOffset(start), endDate };
+        : startDate;
+    return { startDate, endDate };
   }
   const startDay = dayKey(start);
-  if (kind === "allday") {
-    const last = allDayLastDay(ev);
-    return { startDate: startDay, endDate: last !== startDay ? last : undefined };
-  }
-  return { startDate: startDay };
+  if (kind === "allday") return { startDate: startDay, endDate: allDayLastDay(ev) };
+  return { startDate: startDay, endDate: startDay };
 }
 
 const VIRTUAL_VENUE = /\bvirtual(ly)?\b|\bonline\b/i;
