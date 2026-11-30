@@ -20,7 +20,8 @@ in `src/lib/weekend-email.ts`). Event links carry
 ## How it's sent
 
 Automatically, every week. `.github/workflows/weekend-email.yml` runs on
-Thursday mornings, with a backup run early in the afternoon, and calls
+Wednesday evening, with backup runs Thursday morning and early afternoon, and
+calls
 `scripts/send-weekend-email.mjs`, which:
 
 1. fetches `/email/this-weekend` and waits until it shows the coming weekend
@@ -31,6 +32,10 @@ Thursday mornings, with a backup run early in the afternoon, and calls
 4. creates a Kit broadcast to all subscribers, scheduled for **Thursday at
    5 PM Pacific**.
 
+A run that starts after the send time (GitHub sometimes delays scheduled runs
+by hours) exits cleanly if that week's broadcast is already scheduled or sent,
+and fails only if nothing went out.
+
 It needs one repository secret, `KIT_API_KEY`: a v4 API key from Kit
 (Settings, Developer).
 
@@ -38,7 +43,7 @@ To test without sending, open Actions, "Weekend email", "Run workflow" and
 pick `draft`. The email is saved in Kit as a draft and nothing goes out.
 
 To skip a week, delete or unschedule that week's broadcast in Kit after the
-Thursday morning run. To stop the emails altogether, disable the workflow in
+Wednesday evening run. To stop the emails altogether, disable the workflow in
 Actions. If a run fails, GitHub emails the repository owner and nothing is
 sent that week.
 

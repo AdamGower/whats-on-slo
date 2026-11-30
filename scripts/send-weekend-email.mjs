@@ -66,10 +66,18 @@ function decodeEntities(s) {
     .replace(/&amp;/g, "&");
 }
 
+const QUEUED = ["scheduled", "sending", "completed"];
+
 // True when a broadcast with this subject is already scheduled or sent.
 export function alreadyQueued(broadcasts, subject) {
+  return broadcasts.some((b) => b.subject === subject && QUEUED.includes(b.status));
+}
+
+// True when a broadcast is already scheduled or sent for this send time. Used
+// when a run starts after the send time, before the subject is known.
+export function queuedForSendTime(broadcasts, sendAt) {
   return broadcasts.some(
-    (b) => b.subject === subject && ["scheduled", "sending", "completed"].includes(b.status),
+    (b) => QUEUED.includes(b.status) && b.send_at && new Date(b.send_at).getTime() === sendAt.getTime(),
   );
 }
 
@@ -120,7 +128,14 @@ async function main() {
   const sendAt = sendTimeFor(window);
   console.log(`Weekend: ${weekendLabel(window)}. Mode: ${mode}. Send time: ${sendAt.toISOString()}`);
   if (mode === "schedule" && sendAt.getTime() < Date.now() + 5 * 60_000) {
-    throw new Error("This weekend's send time has passed; nothing scheduled. Use draft mode to build it anyway.");
+    // A late backup run after a successful one is normal (GitHub can delay
+    // scheduled runs by hours). Only fail if nothing went out this week.
+    const { broadcasts = [] } = await kit("/broadcasts?per_page=100&slim=true", apiKey);
+    if (queuedForSendTime(broadcasts, sendAt)) {
+      console.log("This weekend's email is already scheduled or sent in Kit. Nothing to do.");
+      return;
+    }
+    throw new Error("This weekend's send time has passed and no email was scheduled. Use draft mode to build it anyway.");
   }
 
   const { subject, body, count } = parseEmailPage(await fetchEmailPage(siteUrl, window));
