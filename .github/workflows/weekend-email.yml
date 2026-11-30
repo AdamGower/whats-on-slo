@@ -1,14 +1,18 @@
 name: Weekend email
 
 # Schedules the "This weekend in SLO" Kit broadcast for Thursday at 5 PM
-# Pacific. Runs Thursday morning, with a second run in the early afternoon in
-# case the first fails or GitHub delays it; the script skips a weekend that is
-# already scheduled. See docs/weekly-email.md.
+# Pacific. Runs Wednesday evening, with backups Thursday morning and early
+# afternoon in case a run fails or GitHub delays it (delays of 8+ hours have
+# happened). The script skips a weekend that is already scheduled, and a late
+# run after the send time exits cleanly if the email already went out.
+# Off-the-hour minutes because GitHub delays top-of-hour schedules most.
+# See docs/weekly-email.md.
 
 on:
   schedule:
-    - cron: "0 16 * * 4" # Thursday 8 AM PST / 9 AM PDT
-    - cron: "0 20 * * 4" # Thursday noon PST / 1 PM PDT, backup
+    - cron: "17 4 * * 4" # Wednesday 8:17 PM PST / 9:17 PM PDT
+    - cron: "17 16 * * 4" # Thursday 8:17 AM PST / 9:17 AM PDT, backup
+    - cron: "17 20 * * 4" # Thursday 12:17 PM PST / 1:17 PM PDT, backup
   workflow_dispatch:
     inputs:
       mode:

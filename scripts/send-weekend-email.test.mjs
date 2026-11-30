@@ -5,8 +5,21 @@ import {
   alreadyQueued,
   pacificToUtc,
   parseEmailPage,
+  queuedForSendTime,
   sendTimeFor,
 } from "./send-weekend-email.mjs";
+
+test("a late run finds a broadcast already queued for the send time", () => {
+  const sendAt = new Date("2026-11-27T01:00:00.000Z");
+  const list = [
+    { send_at: "2026-11-27T01:00:00Z", status: "completed" },
+    { send_at: "2026-11-20T01:00:00Z", status: "completed" },
+  ];
+  assert.equal(queuedForSendTime(list, sendAt), true);
+  assert.equal(queuedForSendTime([{ send_at: "2026-11-27T01:00:00Z", status: "draft" }], sendAt), false);
+  assert.equal(queuedForSendTime([{ send_at: null, status: "draft" }], sendAt), false);
+  assert.equal(queuedForSendTime(list.slice(1), sendAt), false);
+});
 
 test("5 PM Pacific converts to UTC in standard and daylight time", () => {
   assert.equal(pacificToUtc("2026-11-26", "17:00").toISOString(), "2026-11-27T01:00:00.000Z");
