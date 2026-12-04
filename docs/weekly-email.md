@@ -19,33 +19,47 @@ in `src/lib/weekend-email.ts`). Event links carry
 
 ## How it's sent
 
-Automatically, every week. `.github/workflows/weekend-email.yml` runs on
-Wednesday evening, with backup runs Thursday morning and early afternoon, and
-calls
-`scripts/send-weekend-email.mjs`, which:
+Automatically, every week, by two independent schedulers. Both call the same
+code (`scheduleWeekendEmail` in `scripts/send-weekend-email.mjs`), which skips
+a week that is already scheduled or sent, so they never send twice.
 
-1. fetches `/email/this-weekend` and waits until it shows the coming weekend
+1. **Vercel cron (primary).** `vercel.json` calls `/api/cron/weekend-email`
+   on Wednesday at 23:00 UTC and Thursday at 17:00 and 22:00 UTC (3 PM
+   Wednesday, 9 AM and 2 PM Thursday Pacific standard time; an hour later in
+   daylight time). On the Hobby plan Vercel may fire anywhere within that
+   hour, which still leaves two hours before the send.
+2. **GitHub Actions (backup).** `.github/workflows/weekend-email.yml` runs
+   Wednesday evening and Thursday morning and early afternoon. GitHub treats
+   scheduled runs as best-effort and sometimes skips them entirely (it skipped
+   all three on Dec 3, 2026), which is why it is no longer the only trigger.
+
+Each run:
+
+1. checks Kit first and stops if this week's email is already scheduled;
+2. fetches `/email/this-weekend` and waits until it shows the coming weekend
    (the page is cached, so the first request can return last week's copy);
-2. stops with an error if no events are listed, rather than send an empty email;
-3. skips the week if a broadcast with the same subject is already scheduled or
-   sent in Kit, so the backup run never sends twice;
+3. stops with an error if no events are listed, rather than send an empty email;
 4. creates a Kit broadcast to all subscribers, scheduled for **Thursday at
-   5 PM Pacific**.
+   5 PM Pacific**, and checks Kit reports it as scheduled.
 
-A run that starts after the send time (GitHub sometimes delays scheduled runs
-by hours) exits cleanly if that week's broadcast is already scheduled or sent,
-and fails only if nothing went out.
+**Alerts.** If a Vercel cron call ends without the email scheduled, it emails
+`WEEKEND_EMAIL_ALERT_TO` (falling back to `NOTIFY_EMAIL`) through Resend with
+the reason and the run log. GitHub emails the repository owner when its run
+fails.
 
-It needs one repository secret, `KIT_API_KEY`: a v4 API key from Kit
-(Settings, Developer).
+Vercel needs `KIT_API_KEY` (Production) in the project's environment
+variables; GitHub needs the same name as a repository secret. Both are v4 API
+keys from Kit (Settings, Developer). `CRON_SECRET` is optional: when set, the
+cron route only accepts calls carrying it.
 
 To test without sending, open Actions, "Weekend email", "Run workflow" and
 pick `draft`. The email is saved in Kit as a draft and nothing goes out.
 
-To skip a week, delete or unschedule that week's broadcast in Kit after the
-Wednesday evening run. To stop the emails altogether, disable the workflow in
-Actions. If a run fails, GitHub emails the repository owner and nothing is
-sent that week.
+To skip a week, create and schedule any broadcast for that Thursday at 5 PM
+Pacific yourself, or remove the crons and disable the workflow for that
+week; deleting the scheduled broadcast is not enough, because a later run
+would recreate it. To stop the emails altogether, remove the `crons` from
+`vercel.json` and disable the workflow in Actions.
 
 Kit adds its own footer with the unsubscribe link and mailing address on
 every send; the template leaves that out on purpose.

@@ -1,6 +1,7 @@
 // Schedules the weekly "This weekend in SLO" email in Kit.
 //
-// Run by .github/workflows/weekend-email.yml on Thursday mornings. It fetches
+// Run by a Vercel cron job (src/app/api/cron/weekend-email) and, as a backup,
+// by .github/workflows/weekend-email.yml. It fetches
 // the ready-made email from whatsonslo.com/email/this-weekend, checks that it
 // is for the coming weekend, and creates a Kit broadcast to all subscribers,
 // scheduled for Thursday at 5 PM Pacific.
@@ -81,23 +82,24 @@ export function queuedForSendTime(broadcasts, sendAt) {
   );
 }
 
-async function fetchEmailPage(siteUrl, window) {
+async function fetchEmailPage(siteUrl, window, tries, log) {
   // The page is cached and rebuilt in the background, so the first request
   // after a quiet spell can return last weekend's copy. Retry until it shows
   // the coming weekend.
   const label = weekendLabel(window);
-  for (let i = 1; i <= FETCH_TRIES; i++) {
-    const res = await fetch(`${siteUrl}/email/this-weekend`, {
+  for (let i = 1; i <= tries; i++) {
+    const res = await fetch(`${siteUrl}/email/this-weekend?t=${Date.now()}`, {
+      cache: "no-store",
       signal: AbortSignal.timeout(60_000),
     });
     if (res.ok) {
       const html = await res.text();
       if (html.includes(label)) return html;
-      console.log(`Attempt ${i}: page is not for ${label} yet, waiting for it to refresh`);
+      log(`Attempt ${i}: page is not for ${label} yet, waiting for it to refresh`);
     } else {
-      console.log(`Attempt ${i}: ${res.status} from ${siteUrl}/email/this-weekend`);
+      log(`Attempt ${i}: ${res.status} from ${siteUrl}/email/this-weekend`);
     }
-    if (i < FETCH_TRIES) await new Promise((r) => setTimeout(r, FETCH_WAIT_MS));
+    if (i < tries) await new Promise((r) => setTimeout(r, FETCH_WAIT_MS));
   }
   throw new Error(`Could not get the email for ${label} from ${siteUrl}`);
 }
@@ -117,36 +119,57 @@ async function kit(path, apiKey, init = {}) {
   return text ? JSON.parse(text) : {};
 }
 
-async function main() {
-  const apiKey = process.env.KIT_API_KEY;
+// Schedules (or drafts) this weekend's email. Resolves with a short summary
+// when the email is scheduled, already scheduled or sent, or drafted; throws
+// when nothing could be scheduled, so callers can raise an alert.
+/**
+ * @param {{ apiKey?: string, mode?: string, siteUrl?: string, fetchTries?: number,
+ *   now?: Date, log?: (line: string) => void }} [options]
+ * @returns {Promise<string>}
+ */
+export async function scheduleWeekendEmail({
+  apiKey,
+  mode = "schedule",
+  siteUrl = "https://whatsonslo.com",
+  fetchTries = FETCH_TRIES,
+  now = new Date(),
+  log = console.log,
+} = {}) {
   if (!apiKey) throw new Error("KIT_API_KEY is not set");
-  const mode = (process.env.WEEKEND_EMAIL_MODE || "schedule").toLowerCase();
+  mode = String(mode).toLowerCase();
   if (!["schedule", "draft"].includes(mode)) throw new Error(`Unknown WEEKEND_EMAIL_MODE "${mode}"`);
-  const siteUrl = (process.env.SITE_URL || "https://whatsonslo.com").replace(/\/$/, "");
+  siteUrl = siteUrl.replace(/\/$/, "");
 
-  const window = weekendWindow(new Date());
+  const window = weekendWindow(now);
   const sendAt = sendTimeFor(window);
-  console.log(`Weekend: ${weekendLabel(window)}. Mode: ${mode}. Send time: ${sendAt.toISOString()}`);
-  if (mode === "schedule" && sendAt.getTime() < Date.now() + 5 * 60_000) {
-    // A late backup run after a successful one is normal (GitHub can delay
-    // scheduled runs by hours). Only fail if nothing went out this week.
+  log(`Weekend: ${weekendLabel(window)}. Mode: ${mode}. Send time: ${sendAt.toISOString()}`);
+  if (mode === "schedule" && sendAt.getTime() < now.getTime() + 5 * 60_000) {
+    // A late backup run after a successful one is normal. Only fail if
+    // nothing went out this week.
     const { broadcasts = [] } = await kit("/broadcasts?per_page=100&slim=true", apiKey);
     if (queuedForSendTime(broadcasts, sendAt)) {
-      console.log("This weekend's email is already scheduled or sent in Kit. Nothing to do.");
-      return;
+      return "This weekend's email is already scheduled or sent in Kit. Nothing to do.";
     }
     throw new Error("This weekend's send time has passed and no email was scheduled. Use draft mode to build it anyway.");
   }
 
-  const { subject, body, count } = parseEmailPage(await fetchEmailPage(siteUrl, window));
+  // Check Kit before fetching the page: once the week is done, backup runs
+  // finish in a second instead of waiting on the site.
+  if (mode === "schedule") {
+    const { broadcasts = [] } = await kit("/broadcasts?per_page=100&slim=true", apiKey);
+    if (queuedForSendTime(broadcasts, sendAt)) {
+      return "This weekend's email is already scheduled or sent in Kit. Nothing to do.";
+    }
+  }
+
+  const { subject, body, count } = parseEmailPage(await fetchEmailPage(siteUrl, window, fetchTries, log));
   if (count === 0) throw new Error(`No events listed for ${weekendLabel(window)}; not sending an empty email`);
-  console.log(`Email: "${subject}", ${count} events`);
+  log(`Email: "${subject}", ${count} events`);
 
   if (mode === "schedule") {
     const { broadcasts = [] } = await kit("/broadcasts?per_page=100&slim=true", apiKey);
     if (alreadyQueued(broadcasts, subject)) {
-      console.log(`"${subject}" is already scheduled or sent in Kit. Nothing to do.`);
-      return;
+      return `"${subject}" is already scheduled or sent in Kit. Nothing to do.`;
     }
   }
 
@@ -165,15 +188,22 @@ async function main() {
       send_at: mode === "schedule" ? sendAt.toISOString() : null,
     }),
   });
-  console.log(
-    `Created Kit broadcast ${broadcast?.id}: status ${broadcast?.status}, send_at ${broadcast?.send_at ?? "none"}`,
-  );
-  console.log(`Audience: ${JSON.stringify(broadcast?.subscriber_filter ?? "default")}`);
+  if (mode === "schedule" && !QUEUED.includes(broadcast?.status)) {
+    throw new Error(`Kit created broadcast ${broadcast?.id} but its status is "${broadcast?.status}", not scheduled`);
+  }
+  log(`Audience: ${JSON.stringify(broadcast?.subscriber_filter ?? "default")}`);
+  return `Created Kit broadcast ${broadcast?.id} "${subject}" (${count} events): status ${broadcast?.status}, send_at ${broadcast?.send_at ?? "none"}`;
 }
 
 if (import.meta.main) {
-  main().catch((err) => {
-    console.error(err.message);
-    process.exit(1);
-  });
+  scheduleWeekendEmail({
+    apiKey: process.env.KIT_API_KEY,
+    mode: process.env.WEEKEND_EMAIL_MODE || "schedule",
+    siteUrl: process.env.SITE_URL || "https://whatsonslo.com",
+  })
+    .then((summary) => console.log(summary))
+    .catch((err) => {
+      console.error(err.message);
+      process.exit(1);
+    });
 }
