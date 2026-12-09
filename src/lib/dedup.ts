@@ -28,7 +28,14 @@ export type EventRow = {
 // RunSignup (rsu-) races carry the official organizer URL and real start
 // times, so they sit in the venue-direct tier alongside Visit SLO.
 // Paso Robles Main Street (pd-) organizes the events it lists, so it sits in
-// that tier too, and wins ties there (see ORGANIZER_PREFIXES).
+// that tier too, and wins ties there (see ORGANIZER_PREFIXES). Sea Pines (sp-)
+// is the venue's own feed but never carries a clock time (every row sits at a
+// 2 PM placeholder, flagged time_tba), so anything with a real time beats it;
+// it still beats goslo, which is date-only AND an aggregator.
+//
+// Every scraper prefix MUST be listed: an unlisted one scores 0, which ranks
+// it above Ticketmaster and makes isHandCurated() treat it as hand-published.
+// A guard test in scripts/dedup.test.mjs checks each scrape-*.mjs is covered.
 const SOURCE_PRIORITY: Array<[string, number]> = [
   ["tm-", 1],
   ["pd-", 2],
@@ -38,7 +45,8 @@ const SOURCE_PRIORITY: Array<[string, number]> = [
   ["rs-", 3],
   ["lib-", 3],
   ["bbs-", 4],
-  ["gs-", 5],
+  ["sp-", 5],
+  ["gs-", 6],
 ];
 export function sourceScore(id: string): number {
   for (const [prefix, score] of SOURCE_PRIORITY) {

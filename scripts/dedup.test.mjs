@@ -1,10 +1,12 @@
 // Tests for cross-source duplicate handling in src/lib/dedup.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import {
   collapseSameSourceMultiVenue,
   dedupRows,
   isWeakDescription,
+  sourceScore,
 } from "../src/lib/dedup.ts";
 
 function row(id, over = {}) {
@@ -117,6 +119,33 @@ test("different events at the same minute in Paso stay separate", () => {
     row("gs-elsewhere", { title: "Vine Street Christmas Victorian Showcase", community: "Atascadero", starts_at: VINE_START, venue: "Somewhere" }),
   ]);
   assert.equal(out.length, 4);
+});
+
+test("every scraper's id prefix has a source score, so none passes as hand-curated", () => {
+  const dir = new URL(".", import.meta.url);
+  const scrapers = readdirSync(dir).filter((f) => /^scrape-.*(?<!\.test)\.mjs$/.test(f));
+  assert.ok(scrapers.length >= 10, "found the scrapers");
+  for (const file of scrapers) {
+    const src = readFileSync(new URL(file, dir), "utf8");
+    const prefixes = [...src.matchAll(/\bid(?::|\s*=)\s*`([a-z]+)-/g)].map((m) => m[1]);
+    assert.ok(prefixes.length > 0, `${file}: could not find how it builds row ids`);
+    for (const p of prefixes) {
+      assert.ok(sourceScore(`${p}-x`) > 0, `${file}: prefix "${p}-" is missing from SOURCE_PRIORITY`);
+    }
+  }
+});
+
+test("Sea Pines ranks below real-time sources and above goslo", () => {
+  const at = { title: "Concerts on the Green", venue: "Sea Pines Golf Resort", community: "Los Osos" };
+  const day = "2026-12-12T22:00:00Z";
+  assert.deepEqual(
+    dedupRows([row("sp-1", { ...at, starts_at: day, time_tba: true }), row("bbs-1", { ...at, starts_at: day })]).map((r) => r.id),
+    ["bbs-1"]
+  );
+  assert.deepEqual(
+    dedupRows([row("sp-1", { ...at, starts_at: day, time_tba: true }), row("gs-1", { ...at, starts_at: day })]).map((r) => r.id),
+    ["sp-1"]
+  );
 });
 
 test("one source, one venue, two times on a day stays as two showings", () => {
