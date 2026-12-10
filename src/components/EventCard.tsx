@@ -1,4 +1,5 @@
 import Link from "next/link";
+import IntentPrefetchLink from "@/components/IntentPrefetchLink";
 import type { Event } from "@/types";
 import { jsonLdString } from "@/lib/seo";
 import { townByName } from "@/lib/towns";
@@ -37,9 +38,9 @@ export function EventCard({ ev }: { ev: Event }) {
       </div>
       <div className="md:order-2 order-3">
         <h4 className="font-serif text-xl font-bold leading-snug">
-          <Link href={href} className="hover:text-accent">
+          <IntentPrefetchLink href={href} className="hover:text-accent">
             {ev.title}
-          </Link>
+          </IntentPrefetchLink>
         </h4>
         <p className="text-sm text-muted mt-0.5">
           {ev.source === "rideshare.org" ? (
@@ -61,16 +62,16 @@ export function EventCard({ ev }: { ev: Event }) {
         </p>
         {source && <p className="mt-1 text-xs italic text-muted">{source}</p>}
         <p className="mt-2 text-xs">
-          <Link
+          <IntentPrefetchLink
             href={href}
             className="underline decoration-dotted underline-offset-2 hover:text-accent"
           >
             Learn more &raquo;
-          </Link>
+          </IntentPrefetchLink>
         </p>
       </div>
       {ev.imageUrl && (
-        <Link
+        <IntentPrefetchLink
           href={href}
           className="md:order-3 order-2 block max-w-[12rem] md:max-w-none"
         >
@@ -81,7 +82,7 @@ export function EventCard({ ev }: { ev: Event }) {
             loading="lazy"
             className="w-full aspect-[4/3] object-cover object-top rounded-sm border border-rule"
           />
-        </Link>
+        </IntentPrefetchLink>
       )}
     </li>
   );
@@ -135,12 +136,12 @@ export function EventMiniList({ events }: { events: Event[] }) {
     <ul className="divide-y divide-rule border-y border-rule">
       {events.map((ev) => (
         <li key={ev.id} className="py-3">
-          <Link
+          <IntentPrefetchLink
             href={`/events/${ev.slug}`}
             className="font-serif text-lg font-bold leading-snug hover:text-accent"
           >
             {ev.title}
-          </Link>
+          </IntentPrefetchLink>
           <p className="text-sm text-muted">
             {formatCompactDate(eventDate(ev.startsAt))} &middot;{" "}
             {formatEventTime(ev)} &middot; {ev.venue}, {ev.community}
