@@ -27,15 +27,26 @@ export type EventRow = {
 // so it beats goslo on time-of-day but loses to the venue-direct tier.
 // RunSignup (rsu-) races carry the official organizer URL and real start
 // times, so they sit in the venue-direct tier alongside Visit SLO.
+// Paso Robles Main Street (pd-) organizes the events it lists, so it sits in
+// that tier too, and wins ties there (see ORGANIZER_PREFIXES). Sea Pines (sp-)
+// is the venue's own feed but never carries a clock time (every row sits at a
+// 2 PM placeholder, flagged time_tba), so anything with a real time beats it;
+// it still beats goslo, which is date-only AND an aggregator.
+//
+// Every scraper prefix MUST be listed: an unlisted one scores 0, which ranks
+// it above Ticketmaster and makes isHandCurated() treat it as hand-published.
+// A guard test in scripts/dedup.test.mjs checks each scrape-*.mjs is covered.
 const SOURCE_PRIORITY: Array<[string, number]> = [
   ["tm-", 1],
+  ["pd-", 2],
   ["vs-", 2],
   ["mi-", 2],
   ["rsu-", 2],
   ["rs-", 3],
   ["lib-", 3],
   ["bbs-", 4],
-  ["gs-", 5],
+  ["sp-", 5],
+  ["gs-", 6],
 ];
 export function sourceScore(id: string): number {
   for (const [prefix, score] of SOURCE_PRIORITY) {
@@ -147,7 +158,87 @@ export function dedupRows(rows: EventRow[]): EventRow[] {
       winners.push(enrich(row, sameShowing));
     }
   }
-  return mergeSameStartAcrossSources(winners).sort(byStart);
+  return absorbIntoOrganizer(mergeSameStartAcrossSources(winners)).sort(byStart);
+}
+
+// Sources that are the organizer of the events they list. Aggregators re-list
+// those events under titles of their own: goslo has Main Street's "Vine Street
+// Christmas Victorian Showcase" as "40th Annual Vine Street Victorian
+// Showcase" and its "36th Annual Victorian Teddy Bear Tea" as "36th Annual
+// Teddy Bear Affair", which the exact-title passes above can't match.
+const ORGANIZER_PREFIXES = new Set(["pd"]);
+
+// Words that say nothing about which event a title names: filler, edition
+// numbers, and the town itself.
+const TITLE_FILLER = new Set([
+  "a", "an", "the", "and", "of", "at", "in", "on", "with", "for", "to",
+  "annual", "presents", "featuring", "ft", "live", "music", "event", "events",
+  "night", "show", "downtown", "paso", "robles", "slo",
+]);
+
+export function titleTokens(title: string): Set<string> {
+  return new Set(
+    title
+      .toLowerCase()
+      .replace(/['’]/g, "")
+      .split(/[^a-z0-9]+/)
+      .filter((w) => w && !TITLE_FILLER.has(w) && !/^\d+(st|nd|rd|th)?$/.test(w)),
+  );
+}
+
+// Two titles name the same event when at least two meaningful words are
+// shared and they cover most of the shorter title.
+export function similarTitles(a: string, b: string): boolean {
+  const ta = titleTokens(a);
+  const tb = titleTokens(b);
+  let shared = 0;
+  for (const w of ta) if (tb.has(w)) shared++;
+  const smaller = Math.min(ta.size, tb.size);
+  return shared >= 2 && smaller > 0 && shared / smaller >= 0.6;
+}
+
+function townKey(community: string) {
+  return community.toLowerCase().replace(/[^a-z]+/g, "");
+}
+
+// A third pass, only around organizer rows: another source's row in the same
+// town on the same Pacific day, starting at the same minute (or with no real
+// time), whose title is similar, is the organizer's event listed again. The
+// group keeps its best-ranked row (an organizer row wins a tie) and borrows
+// from the rest as the other passes do.
+function absorbIntoOrganizer(rows: EventRow[]): EventRow[] {
+  const organizers = rows.filter((r) => ORGANIZER_PREFIXES.has(sourcePrefix(r.id)));
+  if (organizers.length === 0) return rows;
+  const absorbed = new Set<EventRow>();
+  const replaced = new Map<EventRow, EventRow>();
+  for (const org of organizers) {
+    if (absorbed.has(org)) continue;
+    const orgStart = new Date(org.starts_at).getTime();
+    const day = pacificDay(org.starts_at);
+    const town = townKey(org.community);
+    const prefix = sourcePrefix(org.id);
+    const matches = rows.filter(
+      (r) =>
+        r !== org &&
+        !absorbed.has(r) &&
+        sourcePrefix(r.id) !== prefix &&
+        townKey(r.community) === town &&
+        pacificDay(r.starts_at) === day &&
+        (new Date(r.starts_at).getTime() === orgStart || r.time_tba === true) &&
+        similarTitles(r.title, org.title),
+    );
+    if (matches.length === 0) continue;
+    const group = [org, ...matches];
+    const winner = [...group].sort(
+      (a, b) =>
+        sourceScore(a.id) - sourceScore(b.id) ||
+        Number(!ORGANIZER_PREFIXES.has(sourcePrefix(a.id))) -
+          Number(!ORGANIZER_PREFIXES.has(sourcePrefix(b.id))),
+    )[0];
+    for (const r of group) if (r !== winner) absorbed.add(r);
+    replaced.set(winner, enrich(winner, group));
+  }
+  return rows.filter((r) => !absorbed.has(r)).map((r) => replaced.get(r) ?? r);
 }
 
 // A second pass for duplicates whose venue names differ too much for the

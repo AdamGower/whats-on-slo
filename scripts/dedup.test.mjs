@@ -1,10 +1,12 @@
 // Tests for cross-source duplicate handling in src/lib/dedup.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import {
   collapseSameSourceMultiVenue,
   dedupRows,
   isWeakDescription,
+  sourceScore,
 } from "../src/lib/dedup.ts";
 
 function row(id, over = {}) {
@@ -72,6 +74,78 @@ test("a weak winner borrows the richest description from its duplicates", () => 
   assert.equal(out.length, 1);
   assert.equal(out[0].id, "bbs-1");
   assert.equal(out[0].description, RICH);
+});
+
+// The three goslo listings below mirror what goslo carried on 2026-12-09 for
+// Main Street events: one exact copy and two re-titled copies.
+const PASO = { community: "Paso Robles" };
+const VINE_START = "2026-12-13T02:00:00Z";
+const TEA_START = "2026-12-19T22:00:00Z";
+
+test("Main Street absorbs goslo's exact and re-titled copies of its events", () => {
+  const out = dedupRows([
+    row("pd-vine-street-showcase-2026-12-12", { ...PASO, title: "Vine Street Christmas Victorian Showcase", starts_at: VINE_START, venue: "Vine Street (between 8th and 21st)", description: RICH }),
+    row("gs-vine-1", { ...PASO, title: "Vine Street Christmas Victorian Showcase", starts_at: VINE_START, venue: "Paso Robles Downtown" }),
+    row("gs-vine-2", { ...PASO, title: "40th Annual Vine Street Victorian Showcase", starts_at: VINE_START, venue: "Downtown Paso Robles" }),
+    row("pd-teddy-2026-12-19", { ...PASO, title: "36th Annual Victorian Teddy Bear Tea", starts_at: TEA_START, venue: "Downtown Paso Robles, 1232 Park St #200", image_url: null }),
+    row("gs-tea-1", { ...PASO, title: "36th Annual Victorian Teddy Bear Tea", starts_at: TEA_START, venue: "Paso Robles Downtown" }),
+    row("gs-tea-2", { ...PASO, title: "36th Annual Teddy Bear Affair", starts_at: TEA_START, venue: "Paso Robles Park Ballroom", image_url: "https://example.com/tea.jpg" }),
+  ]);
+  assert.deepEqual(out.map((r) => r.id), ["pd-vine-street-showcase-2026-12-12", "pd-teddy-2026-12-19"]);
+  assert.equal(out[1].image_url, "https://example.com/tea.jpg", "borrows an image it lacked");
+});
+
+test("an organizer row absorbs a same-day copy that has no real time", () => {
+  const out = dedupRows([
+    row("pd-santa-2026-12-13", { ...PASO, title: "Santa’s Cinema Party", starts_at: "2026-12-13T18:00:00Z", venue: "Park Cinemas, 1100 Pine Street" }),
+    row("gs-santa", { ...PASO, title: "Santas Cinema Party (Free)", starts_at: "2026-12-13T20:00:00Z", venue: "Paso Robles Downtown", time_tba: true }),
+  ]);
+  assert.deepEqual(out.map((r) => r.id), ["pd-santa-2026-12-13"]);
+});
+
+test("Ticketmaster still outranks the organizer for a ticketed show", () => {
+  const out = dedupRows([
+    row("pd-concert-2026-12-12", { ...PASO, title: "Holiday Concert in the Park", starts_at: VINE_START, venue: "City Park" }),
+    row("tm-9", { ...PASO, title: "Holiday Concert: Paso Robles Park", starts_at: VINE_START, venue: "Downtown City Park" }),
+  ]);
+  assert.deepEqual(out.map((r) => r.id), ["tm-9"]);
+});
+
+test("different events at the same minute in Paso stay separate", () => {
+  const out = dedupRows([
+    row("pd-vine-2026-12-12", { ...PASO, title: "Vine Street Christmas Victorian Showcase", starts_at: VINE_START, venue: "Vine Street (between 8th and 21st)" }),
+    row("gs-other", { ...PASO, title: "Live Music: The Christmas Carolers", starts_at: VINE_START, venue: "Pappy McGregor's" }),
+    row("bbs-other", { ...PASO, title: "Victorian Holiday Wine Dinner", starts_at: VINE_START, venue: "Hotel Cheval" }),
+    row("gs-elsewhere", { title: "Vine Street Christmas Victorian Showcase", community: "Atascadero", starts_at: VINE_START, venue: "Somewhere" }),
+  ]);
+  assert.equal(out.length, 4);
+});
+
+test("every scraper's id prefix has a source score, so none passes as hand-curated", () => {
+  const dir = new URL(".", import.meta.url);
+  const scrapers = readdirSync(dir).filter((f) => /^scrape-.*(?<!\.test)\.mjs$/.test(f));
+  assert.ok(scrapers.length >= 10, "found the scrapers");
+  for (const file of scrapers) {
+    const src = readFileSync(new URL(file, dir), "utf8");
+    const prefixes = [...src.matchAll(/\bid(?::|\s*=)\s*`([a-z]+)-/g)].map((m) => m[1]);
+    assert.ok(prefixes.length > 0, `${file}: could not find how it builds row ids`);
+    for (const p of prefixes) {
+      assert.ok(sourceScore(`${p}-x`) > 0, `${file}: prefix "${p}-" is missing from SOURCE_PRIORITY`);
+    }
+  }
+});
+
+test("Sea Pines ranks below real-time sources and above goslo", () => {
+  const at = { title: "Concerts on the Green", venue: "Sea Pines Golf Resort", community: "Los Osos" };
+  const day = "2026-12-12T22:00:00Z";
+  assert.deepEqual(
+    dedupRows([row("sp-1", { ...at, starts_at: day, time_tba: true }), row("bbs-1", { ...at, starts_at: day })]).map((r) => r.id),
+    ["bbs-1"]
+  );
+  assert.deepEqual(
+    dedupRows([row("sp-1", { ...at, starts_at: day, time_tba: true }), row("gs-1", { ...at, starts_at: day })]).map((r) => r.id),
+    ["sp-1"]
+  );
 });
 
 test("one source, one venue, two times on a day stays as two showings", () => {
