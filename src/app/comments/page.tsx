@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentPrefetchLink";
 import { submitComment } from "./actions";
 import SiteFooter from "@/components/SiteFooter";
 import { pageMetadata } from "@/lib/seo";

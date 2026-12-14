@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentPrefetchLink";
 import { fetchUpcomingEvents, fetchEventsForMonth } from "@/lib/supabase";
 import type { Event } from "@/types";
 import SiteFooter from "@/components/SiteFooter";
