@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentPrefetchLink";
 
 // Site-wide footer used on every page. Kept simple and identical across
 // routes so the bottom of every page reads the same.

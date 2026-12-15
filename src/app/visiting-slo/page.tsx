@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentPrefetchLink";
 import SiteFooter from "@/components/SiteFooter";
 import PageHeader from "@/components/PageHeader";
 import { EventMiniList, JsonLd } from "@/components/EventCard";
