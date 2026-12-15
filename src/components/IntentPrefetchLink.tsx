@@ -6,7 +6,9 @@ import { useState, type ComponentProps } from "react";
 // A Link that waits for a sign of intent (hover, keyboard focus or the start
 // of a tap) before prefetching. Plain <Link> prefetches every static route as
 // soon as it scrolls into view, so a listing of hundreds of event cards made
-// hundreds of CDN requests per visitor, most for pages never opened.
+// hundreds of CDN requests per visitor, most for pages never opened. The
+// nav, footer and town links did the same on every page view, so every
+// internal link in the app uses this component instead of next/link.
 export default function IntentPrefetchLink({
   onMouseEnter,
   onFocus,

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import IntentPrefetchLink from "@/components/IntentPrefetchLink";
 import type { Event } from "@/types";
 import { jsonLdString } from "@/lib/seo";
@@ -93,9 +92,9 @@ export function TownName({ name }: { name: string }) {
   const town = townByName(name);
   if (!town) return <>{name}</>;
   return (
-    <Link href={`/towns/${town.slug}`} className="hover:text-accent hover:underline underline-offset-2">
+    <IntentPrefetchLink href={`/towns/${town.slug}`} className="hover:text-accent hover:underline underline-offset-2">
       {name}
-    </Link>
+    </IntentPrefetchLink>
   );
 }
 

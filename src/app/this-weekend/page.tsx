@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentPrefetchLink";
 import SiteFooter from "@/components/SiteFooter";
 import SignupBlock from "@/components/SignupBlock";
 import PageHeader from "@/components/PageHeader";
