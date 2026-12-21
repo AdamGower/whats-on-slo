@@ -265,6 +265,42 @@ export function buildDescription(ev) {
   return text || "A downtown Paso Robles event. See the Main Street listing for details.";
 }
 
+// How far back the health probe looks for past events when nothing is
+// upcoming. Main Street posts in bursts (holiday season, Vine Street
+// showcases), so gaps of several weeks are normal.
+const QUIET_LOOKBACK_DAYS = 90;
+
+// What to log for a run. An empty upcoming list is normal between Main
+// Street's seasons, so it is 'quiet' (no alert) as long as the API still
+// shows past events: that proves the endpoint and plugin are still there.
+// Upcoming events that all got filtered out, or an API with no past events
+// either, stay 'no-data' so the monitor alerts on possible drift.
+export function runStatus({ upcomingCount, rowCount, recentPastCount }) {
+  if (rowCount > 0) return "success";
+  if (upcomingCount === 0 && recentPastCount > 0) return "quiet";
+  return "no-data";
+}
+
+// Count published events in the lookback window before today. Any failure
+// counts as zero, which leaves the run as 'no-data' and alerts.
+async function countRecentPastEvents(now) {
+  const today = pacificDay(now.toISOString());
+  const url =
+    `${API}?per_page=1&start_date=${addDays(today, -QUIET_LOOKBACK_DAYS)}` +
+    `&end_date=${addDays(today, -1)}`;
+  try {
+    const res = await fetchWithRetry(url, {
+      headers: { "User-Agent": UA, Accept: "application/json" },
+    });
+    if (!res.ok) return 0;
+    const data = await res.json();
+    return Number(data.total) || 0;
+  } catch (err) {
+    console.warn(`Past-events probe failed: ${err.message}`);
+    return 0;
+  }
+}
+
 // Page through the API from today onward. Returns the events and whether
 // every page came back, so the prune only runs on a complete read.
 async function fetchAllEvents(now) {
@@ -303,7 +339,15 @@ async function main() {
   }
 
   if (rows.length === 0) {
-    await logRun(supabase, SOURCE, 0, "no-data");
+    const recentPastCount = events.length === 0 ? await countRecentPastEvents(now) : 0;
+    const status = runStatus({ upcomingCount: events.length, rowCount: 0, recentPastCount });
+    if (status === "quiet") {
+      console.log(
+        `No upcoming events listed; API is healthy (${recentPastCount} in the last ` +
+          `${QUIET_LOOKBACK_DAYS} days). Logging as quiet.`
+      );
+    }
+    await logRun(supabase, SOURCE, 0, status);
     console.log("Nothing to upsert.");
     return;
   }
