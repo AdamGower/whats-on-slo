@@ -9,6 +9,7 @@
 //   'not-modified'   — source returned HTTP 304 (no work needed)
 //   'out-of-season'  — seasonal source skipped: outside its active months
 //   'blocked'        — source site refused us (e.g. Cloudflare bot challenge)
+//   'quiet'          — source is healthy but lists nothing upcoming (no alert)
 
 export async function logRun(supabase, source, eventCount, status = "success") {
   const { error } = await supabase.from("scraper_logs").insert({

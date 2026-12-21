@@ -12,7 +12,17 @@ import {
   descriptionToProse,
   guessCategory,
   pacificToUtcIso,
+  runStatus,
 } from "./scrape-paso-downtown.mjs";
+
+test("an empty upcoming list is quiet only while the API still shows past events", () => {
+  assert.equal(runStatus({ upcomingCount: 3, rowCount: 3, recentPastCount: 0 }), "success");
+  assert.equal(runStatus({ upcomingCount: 0, rowCount: 0, recentPastCount: 11 }), "quiet");
+  // No past events either: the API may have moved or emptied, so alert.
+  assert.equal(runStatus({ upcomingCount: 0, rowCount: 0, recentPastCount: 0 }), "no-data");
+  // Upcoming events that all got filtered out point at parser drift: alert.
+  assert.equal(runStatus({ upcomingCount: 4, rowCount: 0, recentPastCount: 11 }), "no-data");
+});
 
 const NOW = new Date("2026-12-09T17:00:00Z");
 
