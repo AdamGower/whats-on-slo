@@ -719,3 +719,8 @@ The fragmentation is sufficient to justify a dedicated aggregator. The City of S
 - **Art After Dark First Friday** — Fri May 2, 5–8 PM, Downtown SLO — triple-source confirmation
 - **Vintage Rendezvous, Paso Robles** — Sat Apr 25, Downtown City Park — annual
 - **Paso Wine Fest weekend kickoff** — May 15–17, Downtown Paso + member wineries
+
+## Implemented December 2026
+
+- **Cal Poly Athletics home games** — official Sidearm all-sports iCal feed at `https://gopoly.com/calendar.ashx/calendar.ics`. Only home games (SUMMARY "vs" plus a campus venue in LOCATION) are kept, in the `Sports` category. About 90 games from late December through May. `scripts/scrape-calpoly.mjs`, id prefix `cp-`.
+- **Weekly certified farmers markets** — no feeds; the 15-market schedule from the County Agriculture Department is kept in `scripts/seed-farmers-markets.mjs` and expanded 8 weeks ahead each run (`Food & Drink`, id prefix `fm-`). Edit `MARKETS` or `SKIP_DATES` there when a market changes or closes for a holiday.

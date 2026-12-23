@@ -26,6 +26,7 @@ const VALID_CATEGORIES = [
   "Community",
   "Family",
   "Outdoors",
+  "Sports",
 ] as const;
 
 function getServerClient() {

@@ -147,6 +147,34 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
 
+  calpoly:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm ci
+      - run: node scripts/scrape-calpoly.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+
+  farmers-markets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm ci
+      - run: node scripts/seed-farmers-markets.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+
   # Recover real start times for events the feeds gave only a date for. Runs
   # after every scraper (if: always() so one scraper failing doesn't block it —
   # it enriches whatever is flagged in the DB) and re-applies cached times the
@@ -163,6 +191,8 @@ jobs:
       - runsignup
       - seapines
       - paso-downtown
+      - calpoly
+      - farmers-markets
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -189,6 +219,8 @@ jobs:
       - runsignup
       - seapines
       - paso-downtown
+      - calpoly
+      - farmers-markets
       - enrich-times
     if: always()
     runs-on: ubuntu-latest

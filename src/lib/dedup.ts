@@ -42,6 +42,8 @@ const SOURCE_PRIORITY: Array<[string, number]> = [
   ["vs-", 2],
   ["mi-", 2],
   ["rsu-", 2],
+  ["cp-", 2],
+  ["fm-", 2],
   ["rs-", 3],
   ["lib-", 3],
   ["bbs-", 4],
