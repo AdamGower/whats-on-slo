@@ -67,6 +67,8 @@ test("all-day entries get noon Pacific and time_tba", async () => {
 test("title, venue and matchup helpers", () => {
   assert.equal(cleanTitle("[W] Cal Poly Women's Volleyball vs Sacramento State - Semifinals"), "Cal Poly Women's Volleyball vs Sacramento State - Semifinals");
   assert.equal(cleanTitle("Cal Poly Softball vs Lafayette - ESPN+"), "Cal Poly Softball vs Lafayette");
+  assert.equal(cleanTitle("Cal Poly Men's Basketball vs CSUN - ESPN+ | Spectrum SportsNet"), "Cal Poly Men's Basketball vs CSUN");
+  assert.equal(cleanTitle("Cal Poly Women's Basketball vs Long Beach State - Women in Sports Day"), "Cal Poly Women's Basketball vs Long Beach State - Women in Sports Day");
   assert.equal(isVsGame("Cal Poly Baseball vs. Fresno State"), true);
   assert.equal(isVsGame("Cal Poly Baseball at Fresno State"), false);
   assert.equal(homeVenue("San Luis Obispo, CA, Bob Janssen Field"), "Bob Janssen Field, Cal Poly campus");

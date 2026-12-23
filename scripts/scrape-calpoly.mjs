@@ -52,8 +52,10 @@ export const HOME_VENUES = [
 
 // Trailing " - <broadcast>" tags to strip from titles. Other suffixes
 // ("- Semifinals", "- Senior Day") carry meaning and stay.
-const BROADCAST_SUFFIX =
-  /\s+-\s+(ESPN\+?|ESPNU|ESPN2|ESPNews|FloWrestling|FloSports|Big West TV|Big West Network|KSBY|Mustang Media|Radio|Live Stream|Streaming)\s*$/i;
+// Matches a trailing segment made only of broadcast names, e.g. " - ESPN+"
+// or " - ESPN+ | Spectrum SportsNet".
+const NETWORK = String.raw`(?:ESPN\+?|ESPNU|ESPN2|ESPNews|FloWrestling|FloSports|Big West TV|Big West Network|Spectrum SportsNet|Spectrum Sports|KSBY|Mustang Media|Radio|Live Stream|Streaming)`;
+const BROADCAST_SUFFIX = new RegExp(String.raw`\s+-\s+(${NETWORK}(?:\s*[|/,&]\s*${NETWORK})*)\s*$`, "i");
 
 export function cleanTitle(summary) {
   let t = cleanText(summary || "");
@@ -68,7 +70,7 @@ export function cleanTitle(summary) {
 
 export function broadcastOf(summary) {
   const m = cleanText(summary || "").match(BROADCAST_SUFFIX);
-  return m ? m[1] : null;
+  return m ? m[1].replace(/\s*[|/,&]\s*/g, " and ") : null;
 }
 
 export function isVsGame(title) {
