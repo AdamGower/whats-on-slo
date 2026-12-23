@@ -13,6 +13,7 @@ import {
   isVsGame,
   splitMatchup,
   pacificWallToDate,
+  publicUrl,
 } from "./scrape-calpoly.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -50,6 +51,8 @@ test("rows carry Sports category, campus venue and SLO community", async () => {
   const mbb = r.find((x) => x.title.includes("Long Beach"));
   assert.equal(mbb.description.split("\n")[0], "Cal Poly Men's Basketball hosts Long Beach State at Mott Athletics Center. Streaming on ESPN+.");
   assert.equal(mbb.source_url, "https://gopoly.com/calendar");
+  const wbb = r.find((x) => x.title.includes("California Baptist"));
+  assert.equal(wbb.source_url, "https://gopoly.com/sports/womens-basketball/schedule");
   // 02:00Z on Jan 8 is 6 PM Pacific on Jan 7; the id uses the Pacific day.
   assert.match(mbb.id, /-2027-01-07$/);
 });
@@ -71,7 +74,11 @@ test("title, venue and matchup helpers", () => {
   assert.equal(homeVenue("Henderson, NV, Lee's Family Forum"), null);
   assert.equal(homeVenue("Stanford, CA, Smith Family Stadium"), null);
   assert.equal(homeVenue(""), null);
-  assert.deepEqual(splitMatchup("Cal Poly Wrestling vs Little Rock"), { sport: "Wrestling", opponent: "Little Rock" });
+  assert.deepEqual(splitMatchup("Cal Poly Wrestling vs Little Rock"), { sport: "Wrestling", opponent: "Little Rock", note: null });
+  assert.deepEqual(splitMatchup("Cal Poly Women's Basketball vs UC Riverside - New Year's Eve"), { sport: "Women's Basketball", opponent: "UC Riverside", note: "New Year's Eve" });
+  assert.equal(publicUrl("https://admin.gopoly.com/calendar.aspx?game_id=9830&amp;sport_id=12"), "https://gopoly.com/calendar");
+  assert.equal(publicUrl("https://gopoly.com/sports/baseball/schedule"), "https://gopoly.com/sports/baseball/schedule");
+  assert.equal(publicUrl(undefined), "https://gopoly.com/calendar");
 });
 
 test("pacificWallToDate handles both offsets", () => {

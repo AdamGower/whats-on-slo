@@ -91,8 +91,25 @@ export function homeVenue(location) {
 // "Cal Poly Men's Basketball vs Montana" -> { sport: "men's basketball", opponent: "Montana" }
 export function splitMatchup(title) {
   const m = title.match(/^(?:Cal Poly\s+)?(.+?)\s+vs\.?\s+(.+)$/i);
-  if (!m) return { sport: null, opponent: null };
-  return { sport: m[1].trim(), opponent: m[2].trim() };
+  if (!m) return { sport: null, opponent: null, note: null };
+  // "UC Riverside - New Year's Eve" -> opponent + note
+  const [opponent, ...rest] = m[2].split(/\s+-\s+/);
+  return { sport: m[1].trim(), opponent: opponent.trim(), note: rest.join(" - ").trim() || null };
+}
+
+// The feed's URL field points at Sidearm's admin host and arrives HTML-escaped.
+// Only a public gopoly.com page is worth linking; anything else falls back to
+// the public calendar.
+export function publicUrl(raw) {
+  if (!raw) return CALENDAR_PAGE;
+  const url = String(raw).replace(/&amp;/g, "&").trim();
+  try {
+    const u = new URL(url);
+    if (u.protocol === "https:" && (u.hostname === "gopoly.com" || u.hostname === "www.gopoly.com")) return u.toString();
+  } catch {
+    // fall through
+  }
+  return CALENDAR_PAGE;
 }
 
 function pacificDayKey(date) {
@@ -167,11 +184,11 @@ export function buildRows(parsed, { now = new Date() } = {}) {
     if (seen.has(id)) continue;
     seen.add(id);
 
-    const { sport, opponent } = splitMatchup(title);
+    const { sport, opponent, note } = splitMatchup(title);
     const venueName = venue.split(",")[0];
     const tv = broadcastOf(ev.summary);
     let lead = sport && opponent
-      ? `Cal Poly ${sport} hosts ${opponent} at ${venueName}.`
+      ? `Cal Poly ${sport} hosts ${opponent} at ${venueName}.${note ? ` ${note}.` : ""}`
       : `${title} at ${venueName}.`;
     if (tv) lead += ` Streaming on ${tv}.`;
 
@@ -184,7 +201,7 @@ export function buildRows(parsed, { now = new Date() } = {}) {
       community: COMMUNITY,
       description: `${lead}\n\n${SOURCE_ATTRIBUTION_LINE}`,
       source: SOURCE_LABEL,
-      source_url: ev.url && /^https?:\/\//.test(String(ev.url)) ? String(ev.url) : CALENDAR_PAGE,
+      source_url: publicUrl(ev.url),
       category: "Sports",
       time_tba: allDay,
     });
@@ -209,7 +226,7 @@ async function main() {
   console.log(
     `Home games: ${rows.length}. Dropped: away=${drops.away}, neutral-site=${drops.neutral}, outside window=${drops.outOfWindow}, no uid=${drops.noUid}.`
   );
-  for (const r of rows.slice(0, 5)) console.log(`  ${r.starts_at}  ${r.title}  @ ${r.venue}`);
+  for (const r of rows) console.log(`  ${r.starts_at}  ${r.title}  @ ${r.venue}`);
 
   if (rows.length === 0) {
     await logRun(supabase, SOURCE_LABEL, 0, "no-data");
