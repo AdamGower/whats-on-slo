@@ -10,7 +10,7 @@ export type Event = {
   description: string;
   source: string;
   sourceUrl: string;
-  category: "Music" | "Food & Drink" | "Arts" | "Community" | "Family" | "Outdoors";
+  category: "Music" | "Food & Drink" | "Arts" | "Community" | "Family" | "Outdoors" | "Sports";
   imageUrl?: string;
   // True when starts_at carries only a sentinel hour (the feed gave no clock
   // time and enrichment found none): the date is real, the time is not, so the

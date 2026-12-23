@@ -1,0 +1,50 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Sidearm Sports//Calendar//EN
+X-WR-CALNAME:Cal Poly Athletics
+BEGIN:VEVENT
+UID:sidearm-event-1001
+DTSTART:20270102T220000Z
+DTEND:20270103T000000Z
+SUMMARY:[W] Cal Poly Women's Basketball vs California Baptist
+LOCATION:, Mott Athletics Center
+URL:https://gopoly.com/sports/womens-basketball/schedule
+END:VEVENT
+BEGIN:VEVENT
+UID:sidearm-event-1002
+DTSTART:20270108T020000Z
+DTEND:20270108T040000Z
+SUMMARY:Cal Poly Men's Basketball vs Long Beach State - ESPN+
+LOCATION:San Luis Obispo, CA, Mott Athletics Center
+END:VEVENT
+BEGIN:VEVENT
+UID:sidearm-event-1003
+DTSTART:20270225T010500Z
+SUMMARY:Cal Poly Baseball vs Saint Mary's
+LOCATION:San Luis Obispo, CA, Baggett Stadium
+END:VEVENT
+BEGIN:VEVENT
+UID:sidearm-event-1004
+DTSTART:20270110T030000Z
+SUMMARY:Cal Poly Men's Basketball at CSUN - ESPN+
+LOCATION:Northridge, CA, Premier America Credit Union Arena
+END:VEVENT
+BEGIN:VEVENT
+UID:sidearm-event-1005
+DTSTART:20270311T030000Z
+SUMMARY:Cal Poly Men's Basketball vs Opening Round (TBD)
+LOCATION:Henderson, NV, Lee's Family Forum
+END:VEVENT
+BEGIN:VEVENT
+UID:sidearm-event-1006
+DTSTART;VALUE=DATE:20270123
+SUMMARY:[W] Cal Poly Women's Tennis vs Colorado State
+LOCATION:San Luis Obispo, CA, Ronca Tennis Center
+END:VEVENT
+BEGIN:VEVENT
+UID:sidearm-event-1007
+DTSTART:20261212T223000Z
+SUMMARY:Cal Poly Men's Basketball vs Montana - ESPN+
+LOCATION:San Luis Obispo, CA, Mott Athletics Center
+END:VEVENT
+END:VCALENDAR

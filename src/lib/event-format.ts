@@ -13,6 +13,7 @@ export const CATEGORIES: Event["category"][] = [
   "Community",
   "Family",
   "Outdoors",
+  "Sports",
 ];
 
 export function eventDate(iso: string) {

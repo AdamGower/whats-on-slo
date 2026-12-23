@@ -17,6 +17,7 @@ const CATEGORIES = [
   "Community",
   "Family",
   "Outdoors",
+  "Sports",
 ] as const;
 
 const COMMUNITIES = [
